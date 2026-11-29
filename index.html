@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>진도표</title>
+<!-- 선생님·원장 화면 미리보기. 플랫폼에선 app.html 이 이 역할을 한다(메뉴 "progress" → ProgressPane.render(content, ME)).
+     로컬 개발 서버에서는 진짜 API, 웹 배포판에서는 build-web.js 가 아래 MOCK 자리에 mock-api.js 를 넣는다. -->
+<style>
+  :root{color-scheme:light dark;
+    --bg:#eef1f7;--panel:#fff;--text:#1e2530;--muted:#6b7684;--line:#e3e8ef;--accent:#3d6cf0;--danger:#e5484d;--ok:#2fa66a;
+    --shadow:0 1px 3px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.08);}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d111b;--panel:#161c2a;--text:#e7ecf3;--muted:#93a0b4;--line:#28324a;
+    --accent:#6d92ff;--danger:#ff6b6f;--ok:#41c988;--shadow:0 1px 3px rgba(0,0,0,.3),0 12px 34px rgba(0,0,0,.45);}}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;}
+  .devbar{display:flex;align-items:center;gap:10px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap;}
+  .devbar b{margin-right:auto;}
+  .devbar button,.devbar a{font:inherit;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--bg);color:var(--text);cursor:pointer;text-decoration:none;}
+  .devbar button.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  #content{padding:20px;max-width:1280px;margin:0 auto;}
+</style>
+</head>
+<body>
+<div class="devbar"><b>진도표 미리보기</b>
+  <span>역할</span><button data-as="master">원장</button><button data-as="teacher">선생님</button>
+  <a href="parent.html?sid=2" id="toParent">학부모 화면</a><a href="options.html">시안 비교</a>
+  <button id="reset" hidden>시험 자료 처음으로</button>
+</div>
+<main id="content"></main>
+<script src="mock-api.js"></script>
+<script src="vendor/date-picker.js"></script>
+<script src="vendor/modal-guard.js"></script>
+<script src="record-modal.js"></script>
+<script src="progress-view.js"></script>
+<script src="progress-pane.js"></script>
+<script>
+  fetch("/api/me").then(function (r) { return r.json(); }).then(function (me) {
+    document.querySelectorAll("[data-as]").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-as") === me.role);
+      b.onclick = function () {
+        var as = b.getAttribute("data-as");
+        document.cookie = "dev_as=" + as + "; path=/";
+        if (window.ProgressMock) window.ProgressMock.setRole(as);
+        location.reload();
+      };
+    });
+    var reset = document.getElementById("reset");
+    if (window.ProgressMock) {
+      reset.hidden = false;
+      reset.onclick = function () {
+        if (!confirm("시험 자료를 처음 상태로 되돌릴까요?")) return;
+        window.ProgressMock.reset();
+        location.reload();
+      };
+    }
+    // 학부모 화면 단추는 지금 고른 학생으로
+    document.getElementById("content").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sid]");
+      if (b) document.getElementById("toParent").href = "parent.html?sid=" + b.getAttribute("data-sid");
+    });
+    ProgressPane.render(document.getElementById("content"), me);
+  });
+</script>
+</body>
+</html>

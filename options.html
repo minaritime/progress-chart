@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>진도표 시안 비교</title>
+<!-- 시안 비교용. 플랫폼으로 옮기지 않는다. 고른 안은 progress-view.js 기본값으로 굳힌다. -->
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root{color-scheme:light dark;
+    --bg:#eef1f7;--panel:#fff;--text:#1e2530;--muted:#6b7684;--line:#e3e8ef;--accent:#3d6cf0;
+    --shadow:0 1px 3px rgba(20,30,50,.06),0 8px 24px rgba(20,30,50,.08);}
+  @media (prefers-color-scheme:dark){:root{--bg:#0d111b;--panel:#161c2a;--text:#e7ecf3;--muted:#93a0b4;--line:#28324a;--accent:#6d92ff;
+    --shadow:0 1px 3px rgba(0,0,0,.3),0 12px 34px rgba(0,0,0,.45);}}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;}
+  .ctl{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);
+    padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;}
+  .ctl h1{font-size:15px;margin:0 8px 0 0;}
+  .grp{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted);}
+  .grp button{font:inherit;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--bg);color:var(--text);cursor:pointer;}
+  .grp button.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .stage{display:flex;justify-content:center;padding:24px 16px 80px;}
+  .frame{width:100%;transition:max-width .2s ease;}
+  .frame.phone{max-width:390px;}
+  .frame.desk{max-width:980px;}
+  .who{font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:6px;}
+  .name{font-size:24px;font-weight:800;margin:0 0 16px;}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <h1>진도표 시안</h1>
+  <div class="grp" data-k="sid">학생 <button data-v="1">A (3주차)</button><button data-v="2">B (20주차)</button><button data-v="3">C (45주차)</button></div>
+  <div class="grp" data-k="listMode">목록 <button data-v="all">① 50주 전부</button><button data-v="done">② 진행한 주차만</button><button data-v="doneNext">③ 진행 + 다음 하나</button></div>
+  <div class="grp" data-k="order">순서 <button data-v="asc">1주차부터</button><button data-v="desc">최근 주차부터</button></div>
+  <div class="grp" data-k="showPractice">연습 문제(예시) <button data-v="1">보임</button><button data-v="0">숨김</button></div>
+  <div class="grp" data-k="view">보기 <button data-v="phone">학부모 (휴대폰)</button><button data-v="desk">선생님 (넓은 화면)</button></div>
+</div>
+<div class="stage"><div class="frame" id="frame"><div class="who" id="who"></div><h2 class="name" id="name"></h2><div id="pv"></div></div></div>
+
+<script src="mock-api.js"></script>
+<script src="progress-view.js"></script>
+<script>
+(function () {
+  var S = { sid: "2", listMode: "all", order: "asc", showPractice: "1", view: "phone" };
+  var cache = {};
+
+  function load(sid, view) {
+    var key = sid + ":" + view;
+    if (cache[key]) return Promise.resolve(cache[key]);
+    var url = view === "phone" ? "/api/p-dev/" + sid : "/api/progress/student?id=" + sid;
+    return fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      var d = view === "phone"
+        ? Object.assign({}, j.progress, { records: j.progress.feedback, studentName: j.student.name })
+        : Object.assign({}, j.curriculum, { currentWeek: j.currentWeek, records: j.records, studentName: j.student.name });
+      cache[key] = d;
+      return d;
+    });
+  }
+
+  function draw() {
+    document.querySelectorAll(".grp").forEach(function (g) {
+      var k = g.getAttribute("data-k");
+      g.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === S[k]); });
+    });
+    var frame = document.getElementById("frame");
+    frame.className = "frame " + S.view;
+    load(S.sid, S.view).then(function (d) {
+      document.getElementById("who").textContent = S.view === "phone" ? "학부모 링크 화면" : "선생님 화면 (기록 단추 보임)";
+      document.getElementById("name").textContent = d.studentName;
+      ProgressView.render(document.getElementById("pv"), d, {
+        readOnly: S.view === "phone",
+        listMode: S.listMode, order: S.order, showPractice: S.showPractice === "1",
+        onAdd: function () {}, onEdit: function () {},
+      });
+    }).catch(function (e) { document.getElementById("pv").textContent = "불러오지 못했습니다: " + e.message; });
+  }
+
+  document.querySelector(".ctl").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-v]");
+    if (!b) return;
+    S[b.parentNode.getAttribute("data-k")] = b.getAttribute("data-v");
+    draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
