@@ -7,7 +7,8 @@
  *              records:[{id?, date, week, note, noteAi?, status?, attitude?}] }
  *     opts = { readOnly:true|false,               false 면 기록 추가·수정 단추를 그린다(직원)
  *              listMode:"all"|"done"|"doneNext",  주차 카드를 어디까지 보일지
- *              order:"asc"|"desc",                카드 순서(주차 오름차순 / 최근 주차부터)
+ *              order:"recent"|"asc"|"desc",       카드 순서. recent(기본) = 현재 주차 펼침 → 지난 주차 최근부터(접힘) → 앞으로 할 주차(흐리게)
+ *                                                 asc = 주차 오름차순, desc = 최근 주차부터(앞으로 할 주차가 맨 위)
  *              showPractice:true|false,           연습 문제(예시) 목록을 보일지
  *              onAdd(week), onEdit(record) }      직원 화면에서만
  *
@@ -52,6 +53,15 @@
     ".pgv-card.future{opacity:.55;padding:10px 16px;background:transparent;position:relative;}",
     ".pgv-card.future:hover,.pgv-card.future:focus-within{opacity:1;}",
     ".pgv-add-f{position:absolute;right:12px;top:10px;}",
+    ".pgv-fold{cursor:pointer;border-radius:8px;margin:-4px -6px;padding:4px 6px;}",
+    ".pgv-fold:hover{background:color-mix(in srgb,var(--sc) 7%,transparent);}",
+    ".pgv-fold:focus-visible{outline:2px solid var(--sc);outline-offset:2px;}",
+    ".pgv-fold .pgv-topic{margin-bottom:0;}",
+    ".pgv-chev{margin-left:auto;font-size:12px;color:var(--muted);transition:transform .2s;}",
+    ".pgv-card.open .pgv-chev{transform:rotate(180deg);}",
+    ".pgv-card.fold:not(.open) .pgv-more{display:none;}",
+    ".pgv-card.fold.open .pgv-more{margin-top:6px;}",
+    ".pgv-grp.next{color:var(--muted);--sc:var(--muted);}",
     ".pgv-card.flash{animation:pgvflash 1.2s ease;}",
     "@keyframes pgvflash{0%{box-shadow:0 0 0 4px color-mix(in srgb,var(--sc) 45%,transparent);}100%{box-shadow:none;}}",
     ".pgv-ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}",
@@ -146,17 +156,19 @@
 
   function cardHTML(wk, data, recs, opts) {
     var st = stateOf(wk.week, data.currentWeek || 0);
+    var isFold = st === "done" && opts.order === "recent";   // 지난 주차는 접어 두고 눌러서 편다
     var head = '<div class="pgv-ch"><span class="pgv-wk">' + wk.week + "주차</span>" +
       '<span class="pgv-unit">' + esc(wk.langLabel) + " " + String(wk.langNo).padStart(2, "0") + "회 · " + esc(wk.unit) + "</span>" +
-      '<span class="pgv-badge' + (st === "cur" ? " now" : "") + '">' + (st === "cur" ? "현재 주차" : esc(wk.kind)) + "</span></div>";
-    var cls = "pgv-card " + st;
+      '<span class="pgv-badge' + (st === "cur" ? " now" : "") + '">' + (st === "cur" ? "현재 주차" : esc(wk.kind)) + "</span>" +
+      (isFold ? '<span class="pgv-chev" aria-hidden="true">▼</span>' : "") + "</div>";
+    var cls = "pgv-card " + st + (isFold ? " fold" : "");
     var attrs = ' id="pgv-w' + wk.week + '" data-week="' + wk.week + '" style="' + langVar(wk.lang) + '"';
     if (st === "future") {
       var addBtn = opts.readOnly ? "" : '<button type="button" class="pgv-add pgv-add-f" data-add="' + wk.week + '">+ 기록</button>';
       return '<article class="' + cls + '"' + attrs + ">" + head + '<div class="pgv-topic">' + esc(wk.topic) + "</div>" + addBtn + "</article>";
     }
-    var body = '<div class="pgv-topic">' + esc(wk.topic) + "</div>" +
-      '<p class="pgv-p"><em>주요 활동</em>' + esc(wk.activity) + "</p>";
+    var topic = '<div class="pgv-topic">' + esc(wk.topic) + "</div>";
+    var body = '<p class="pgv-p"><em>주요 활동</em>' + esc(wk.activity) + "</p>";
     if (wk.output) body += '<p class="pgv-p"><em>제작 결과물</em>' + esc(wk.output) + "</p>";
     if (wk.practice && opts.showPractice) {
       body += '<p class="pgv-p"><em>연습 문제(예시)</em></p><ul class="pgv-ul">' +
@@ -167,7 +179,12 @@
       (opts.readOnly ? "" : '<button type="button" class="pgv-add" data-add="' + wk.week + '">+ 기록</button>') + "</div>" +
       (recs.length ? recs.map(function (r) { return recordHTML(r, opts.readOnly); }).join("")
         : '<div class="pgv-empty">' + (opts.readOnly ? "아직 올라온 피드백이 없습니다." : "이 주차에 적힌 기록이 없습니다.") + "</div>") + "</div>";
-    return '<article class="' + cls + '"' + attrs + ">" + head + body + fb + "</article>";
+    if (isFold) {
+      return '<article class="' + cls + '"' + attrs + ">" +
+        '<div class="pgv-fold" data-fold role="button" tabindex="0" aria-expanded="false">' + head + topic + "</div>" +
+        '<div class="pgv-more">' + body + fb + "</div></article>";
+    }
+    return '<article class="' + cls + '"' + attrs + ">" + head + topic + body + fb + "</article>";
   }
 
   function visibleWeeks(data, mode) {
@@ -179,16 +196,38 @@
     });
   }
 
+  // recent: 현재 주차 → 지난 주차(최근부터) → 앞으로 할 주차(1주차 쪽부터)
+  function orderWeeks(weeks, order, cur) {
+    if (order === "asc") return weeks;
+    if (order === "desc") return weeks.slice().reverse();
+    var now = weeks.filter(function (w) { return w.week === cur; });
+    var past = weeks.filter(function (w) { return w.week < cur; }).reverse();
+    var future = weeks.filter(function (w) { return w.week > cur; });
+    return now.concat(past, future);
+  }
+
+  function setOpen(card, isOpen) {
+    if (!card.classList.contains("fold")) return;
+    card.classList.toggle("open", isOpen);
+    card.querySelector("[data-fold]").setAttribute("aria-expanded", String(isOpen));
+  }
+
   function listHTML(data, opts) {
     var byWeek = {};
     (data.records || []).forEach(function (r) { (byWeek[r.week] = byWeek[r.week] || []).push(r); });
     // 직원 화면은 '진행한 주차만' 이어도 다음 주차 하나는 보인다(그래야 다음 수업 기록을 단다)
     var mode = !opts.readOnly && opts.listMode === "done" ? "doneNext" : opts.listMode;
     var weeks = visibleWeeks(data, mode);
-    if (opts.order === "desc") weeks = weeks.slice().reverse();
+    var cur = data.currentWeek || 0;
+    weeks = orderWeeks(weeks, opts.order, cur);
     if (!weeks.length) return '<div class="pgv-empty">아직 시작한 주차가 없습니다.</div>';
-    var out = "", lastLang = null;
+    var out = "", lastLang = null, futureShown = false;
     weeks.forEach(function (w) {
+      if (opts.order === "recent" && w.week > cur && !futureShown) {
+        if (cur) out += '<div class="pgv-grp next">앞으로 할 주차</div>';
+        futureShown = true;
+        lastLang = null;
+      }
       if (w.lang !== lastLang) {
         out += '<div class="pgv-grp" style="' + langVar(w.lang) + '">' + esc(w.langLabel) + "</div>";
         lastLang = w.lang;
@@ -210,6 +249,7 @@
   function goTo(el, week) {
     var card = el.querySelector("#pgv-w" + week);
     if (!card) return;
+    setOpen(card, true);
     card.scrollIntoView({ behavior: "smooth", block: "start" });
     card.classList.remove("flash");
     void card.offsetWidth;   // 같은 칸을 다시 눌러도 깜박이게
@@ -219,7 +259,7 @@
   function render(el, data, options) {
     injectStyle();
     var opts = {
-      readOnly: true, listMode: "all", order: "asc", showPractice: true,
+      readOnly: true, listMode: "all", order: "recent", showPractice: true,
       onAdd: null, onEdit: null,
     };
     Object.keys(options || {}).forEach(function (k) { opts[k] = options[k]; });
@@ -231,6 +271,8 @@
     el.querySelector(".pgv").addEventListener("click", function (e) {
       var cell = e.target.closest(".pgv-cell");
       if (cell) return goTo(el, Number(cell.getAttribute("data-week")));
+      var fold = e.target.closest("[data-fold]");
+      if (fold) { var c = fold.closest(".pgv-card"); return setOpen(c, !c.classList.contains("open")); }
       var add = e.target.closest("[data-add]");
       if (add && opts.onAdd) return opts.onAdd(Number(add.getAttribute("data-add")));
       var rec = e.target.closest("[data-rec]");
@@ -238,6 +280,8 @@
     });
     el.querySelector(".pgv").addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
+      var fold = e.target.closest("[data-fold]");
+      if (fold) { e.preventDefault(); var c = fold.closest(".pgv-card"); return setOpen(c, !c.classList.contains("open")); }
       var rec = e.target.closest("[data-rec]");
       if (rec && opts.onEdit) { e.preventDefault(); opts.onEdit(recByDate[rec.getAttribute("data-rec")]); }
     });

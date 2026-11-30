@@ -34,7 +34,7 @@
   <h1>진도표 시안</h1>
   <div class="grp" data-k="sid">학생 <button data-v="1">A (3주차)</button><button data-v="2">B (20주차)</button><button data-v="3">C (45주차)</button></div>
   <div class="grp" data-k="listMode">목록 <button data-v="all">① 50주 전부</button><button data-v="done">② 진행한 주차만</button><button data-v="doneNext">③ 진행 + 다음 하나</button></div>
-  <div class="grp" data-k="order">순서 <button data-v="asc">1주차부터</button><button data-v="desc">최근 주차부터</button></div>
+  <div class="grp" data-k="order">순서 <button data-v="recent">최근 진행 위 · 지난 주차 접힘 · 예정 아래</button><button data-v="asc">1주차부터</button><button data-v="desc">최근 주차부터</button></div>
   <div class="grp" data-k="showPractice">연습 문제(예시) <button data-v="1">보임</button><button data-v="0">숨김</button></div>
   <div class="grp" data-k="view">보기 <button data-v="phone">학부모 (휴대폰)</button><button data-v="desk">선생님 (넓은 화면)</button></div>
 </div>
@@ -44,7 +44,7 @@
 <script src="progress-view.js"></script>
 <script>
 (function () {
-  var S = { sid: "2", listMode: "all", order: "asc", showPractice: "1", view: "phone" };
+  var S = { sid: "2", listMode: "all", order: "recent", showPractice: "1", view: "phone" };
   var cache = {};
 
   function load(sid, view) {

@@ -39,7 +39,7 @@
         '<section id="pv"></section>';
       if (!j.progress) { document.getElementById("pv").innerHTML = '<div class="state">진도표가 없는 과정입니다.</div>'; return; }
       var data = Object.assign({}, j.progress, { records: j.progress.feedback });
-      ProgressView.render(document.getElementById("pv"), data, { readOnly: true, listMode: "all", order: "asc", showPractice: true });
+      ProgressView.render(document.getElementById("pv"), data, { readOnly: true, listMode: "all", order: "recent", showPractice: true });
     })
     .catch(function () { app.innerHTML = '<div class="state">열 수 없는 링크입니다.</div>'; });
 })();

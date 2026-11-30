@@ -14,7 +14,7 @@
  */
 (function () {
   /* 시안에서 고른 표시 방식. 확정되면 여기만 바꾼다(학부모 화면도 같은 값을 쓴다 → HANDOFF.md). */
-  var VIEW_DEFAULTS = { listMode: "all", order: "asc", showPractice: true };
+  var VIEW_DEFAULTS = { listMode: "all", order: "recent", showPractice: true };
   var POLL_MS = 3000;        // '정리 대기' 기록이 있으면 이 간격으로 다시 읽는다
   var POLL_MAX = 20;         // 최대 1분
 
